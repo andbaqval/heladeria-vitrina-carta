@@ -119,11 +119,29 @@ export function validateSnapshot(state) {
     if (!item.name || !['sabor', 'postre'].includes(item.type)) throw new Error('Hay entidades con referencias inválidas.');
     if (item.type === 'sabor' && !item.family) throw new Error(`El sabor ${item.name} no tiene familia.`);
   }
+  const commandsById = new Map(state.commandsApplied.map((command) => [command.id, command]));
+  const deletedEntityIds = new Set(state.events
+    .filter((event) => {
+      const command = commandsById.get(event.commandId);
+      return event.after === null &&
+        event.before?.id === event.entityId &&
+        command?.type === 'delete_product' &&
+        command.entityId === event.entityId;
+    })
+    .map((event) => event.entityId));
   for (const event of state.events) {
-    if (!entityIds.has(event.entityId)) throw new Error(`El evento ${event.id} refiere una entidad inexistente.`);
+    if (!entityIds.has(event.entityId) && !deletedEntityIds.has(event.entityId)) {
+      throw new Error(`El evento ${event.id} refiere una entidad inexistente.`);
+    }
   }
   for (const command of state.commandsApplied) {
-    if (!command.id || !command.entityId || !entityIds.has(command.entityId)) throw new Error('Hay un comando con referencias inválidas.');
+    if (!command.id || !command.entityId) {
+      throw new Error('Hay un comando con referencias inválidas.');
+    }
+    if (!entityIds.has(command.entityId) &&
+      (!deletedEntityIds.has(command.entityId) || command.type !== 'delete_product')) {
+      throw new Error('Hay un comando con referencias inválidas.');
+    }
   }
   return true;
 }

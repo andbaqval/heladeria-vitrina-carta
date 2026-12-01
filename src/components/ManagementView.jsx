@@ -47,7 +47,7 @@ function HistoryPanel({ events }) {
   );
 }
 
-function OperationsPanel({ state, onExportCsv, onExportJson, onRestoreJson }) {
+function OperationsPanel({ state, profile, onExportCsv, onExportJson, onRestoreJson }) {
   return (
     <div className="controls">
       <div className="section-heading"><div><p className="eyebrow">Control</p><h2>Conciliación y exportación</h2></div></div>
@@ -60,7 +60,9 @@ function OperationsPanel({ state, onExportCsv, onExportJson, onRestoreJson }) {
       <div className="export-actions">
         <button onClick={onExportCsv}>Exportar CSV</button>
         <button onClick={onExportJson}>Exportar copia JSON</button>
-        <label className="upload">Restaurar copia JSON<input type="file" accept=".json,application/json" onChange={onRestoreJson} /></label>
+        {profile === 'Operación' && (
+          <label className="upload">Restaurar copia JSON<input type="file" accept=".json,application/json" onChange={onRestoreJson} /></label>
+        )}
       </div>
     </div>
   );
@@ -128,7 +130,7 @@ export default function ManagementView({
 
       <section className="management-grid">
         <HistoryPanel events={state.events} />
-        <OperationsPanel state={state} onExportCsv={onExportCsv} onExportJson={onExportJson} onRestoreJson={onRestoreJson} />
+        <OperationsPanel state={state} profile={profile} onExportCsv={onExportCsv} onExportJson={onExportJson} onRestoreJson={onRestoreJson} />
       </section>
 
       <ProposalsPanel proposals={state.proposals} entities={state.entities} profile={profile} onDecide={onDecide} />

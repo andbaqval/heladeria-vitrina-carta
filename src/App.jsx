@@ -291,6 +291,11 @@ export default function App() {
   };
 
   const restoreJson = (event) => {
+    if (profile !== 'Operación') {
+      setError('Este perfil no puede restaurar copias.');
+      event.target.value = '';
+      return;
+    }
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();

@@ -90,6 +90,35 @@ test('nombre repetido en la misma familia se rechaza', () => {
   }), /Ya existe/);
 });
 
+test('eliminar un producto conserva y permite guardar su historial', () => {
+  const seed = createSeed();
+  const pistachio = find(seed, 'Pistacho');
+  const deleted = executeCommand(seed, {
+    id: 'cmd-delete-pistachio',
+    type: 'delete_product',
+    entityId: pistachio.id,
+    actorProfile: 'Operación',
+    expectedRevision: seed.revision,
+    data: { reason: 'Retiro confirmado del catálogo' },
+  }).state;
+  const deletionEvent = deleted.events.at(-1);
+
+  assert.equal(find(deleted, 'Pistacho'), undefined);
+  assert.equal(deletionEvent.before.id, pistachio.id);
+  assert.equal(deletionEvent.after, null);
+  assert.equal(deletionEvent.effect, 'Eliminación del catálogo');
+  assert.doesNotThrow(() => validateSnapshot(deleted));
+  assert.doesNotThrow(() => saveSnapshot(deleted, { setItem() {} }, 'test-key'));
+
+  deleted.commandsApplied.push({
+    id: 'cmd-invalid-deleted-state',
+    type: 'set_status',
+    entityId: pistachio.id,
+    data: { reason: 'Cambio inválido sobre entidad eliminada' },
+  });
+  assert.throws(() => validateSnapshot(deleted), /comando con referencias inválidas/);
+});
+
 test('precio exige > 0 y fuera de temporada solo se reactiva por edición', () => {
   const seed = createSeed();
   const cassata = find(seed, 'Cassata chica');
