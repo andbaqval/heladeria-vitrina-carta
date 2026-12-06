@@ -11,6 +11,12 @@ button, input, select { font: inherit; }
 button, select { cursor: pointer; }
 
 .app-shell { min-height: 100vh; }
+.access-screen { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.access-card { width: min(430px, 100%); display: grid; gap: 12px; background: white; border: 1px solid #eadfd4; border-radius: 14px; padding: 24px; box-shadow: 0 16px 40px rgba(74,46,42,.12); }
+.access-card h1 { margin: 0; font-family: "Pacifico", Georgia, serif; }
+.access-card p { margin: 0; line-height: 1.5; }
+.access-card label { display: grid; gap: 6px; font-size: 13px; font-weight: 900; }
+.access-card .access-error { color: #8e3d48; font-weight: 900; }
 .topbar {
   height: 124px;
   padding: 22px max(24px, calc((100vw - 1180px) / 2));
@@ -124,10 +130,18 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
 .history-item div { display: grid; }
 .history-item small, .history-item span { color: #877872; }
 .history-item p { margin: 0; }
+.history-filters, .proposal-editor { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.history-filters label, .proposal-editor label { display: grid; gap: 5px; font-size: 12px; font-weight: 900; }
+.history-filters input, .history-filters select, .proposal-editor input, .proposal-editor select { min-width: 0; width: 100%; padding: 9px; border: 1px solid #d9cfc5; border-radius: 8px; color: #4A2E2A; }
+.history-change { min-width: 0; }
+.history-change small, .proposal-row p small { display: block; overflow-wrap: anywhere; margin-top: 4px; }
 .empty { color: #877872; }
-.reconcile { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.reconcile { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .reconcile span { display: grid; text-align: center; padding: 12px 6px; border-radius: 8px; background: #FFF6EC; }
 .reconcile b { color: #E5566E; font-size: 22px; }
+.reconciliation-result { margin-top: 12px; padding: 12px; border-radius: 8px; background: #e8f5ee; color: #285d46; font-size: 13px; }
+.reconciliation-result p, .reconciliation-result ul { margin: 6px 0 0; }
+.reconciliation-result.inconsistent { background: #fff0ed; color: #8a303b; }
 .access-note { color: #877872; font-size: 12px; }
 .export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .export-actions button, .upload { border: 1px solid #d9cfc5; border-radius: 8px; background: white; color: #4A2E2A; padding: 9px 11px; font-size: 12px; font-weight: 900; }
@@ -156,6 +170,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
 .proposal-actions { display: flex; justify-content: flex-end; gap: 5px; }
 .proposal-actions button { border: 1px solid #d9cfc5; border-radius: 7px; background: white; padding: 7px 9px; }
 .proposal-actions .approve { border-color: #34745a; background: #34745a; color: white; }
+.startup-recovery { max-width: 760px; margin: 8vh auto; padding: 28px; background: white; border: 1px solid #eadfd4; border-radius: 14px; }
+.startup-recovery h1 { margin-top: 0; color: #4A2E2A; }
+.recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.recovery-actions button { border: 1px solid #d9cfc5; border-radius: 8px; background: white; color: #4A2E2A; padding: 9px 11px; font-weight: 900; }
+.recovery-actions .danger-fill { border-color: #E5566E; background: #E5566E; color: white; }
 
 @media (max-width: 760px) {
   .topbar { height: 112px; padding: 16px; }
@@ -169,8 +188,10 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
   .filters input { grid-column: 1 / -1; }
   .flavor-grid { grid-template-columns: 1fr 1fr; }
   .pot-prices > div { grid-template-columns: repeat(2, 1fr); }
+  .reconcile { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel-grid, .management-grid { grid-template-columns: 1fr; }
   .history-item { grid-template-columns: 1fr; }
+  .history-filters, .proposal-editor { grid-template-columns: 1fr; }
   .manager-row { grid-template-columns: 1fr auto; padding: 8px 0; }
   .manager-row > .status { text-align: center; }
   .row-actions { grid-column: 1 / -1; }

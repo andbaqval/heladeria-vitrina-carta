@@ -1,6 +1,6 @@
 # Vitrina y carta artesanal
 
-Demo administrativa de una heladería artesanal. Incluye catálogo editable, estados de vitrina, reapertura automática por fecha local, perfiles de demostración, historial, conciliación y copias JSON.
+Demo administrativa de una heladería artesanal. Incluye catálogo editable, estados de vitrina, reapertura automática por fecha local, perfiles de demostración, propuestas, historial filtrable, conciliación y copias JSON.
 
 ## Ejecutar
 
@@ -24,13 +24,19 @@ Para reiniciar los datos en el navegador, abrí las herramientas de desarrollo y
 
 ## Cómo cambiar la clave
 
-La clave se define una sola vez en `src/domain.js`, en la constante `STORAGE_KEY`. Si se cambia, el catálogo nuevo se sembrará sin leer la copia anterior.
+La clave de acceso local se define en `src/domain.js`, en la constante `ACCESS_KEY`. Para cambiarla, editá ese archivo y reemplazá el valor predeterminado `gelateria-marco`.
+
+Esta clave es una protección local de demostración escrita en el código. **No verifica identidad**, no crea sesiones seguras ni sustituye autenticación de servidor. Cualquier persona con acceso al código o al navegador puede modificarla o eludirla.
 
 ## Persistencia y perfiles
 
-Todo se guarda en `localStorage` en una instantánea versionada con entidades, revisión, eventos y comandos aplicados. El adaptador conserva el estado anterior si `setItem` falla. Operación puede cargar, editar y retirar productos; Revisor decide propuestas con el motor, Auditor sólo consulta.
+Todo se guarda en `localStorage` en una instantánea versionada con entidades, revisión, eventos, comandos aplicados, intentos rechazados y propuestas. Las altas, ediciones, cambios de estado y retiros pasan por el motor de comandos y generan eventos. Si falla `setItem`, la aplicación conserva el estado y el formulario; un reintento inmediato reutiliza el id de operación.
 
-Los perfiles son actores sintéticos locales y no representan autenticación ni permisos seguros entre dispositivos.
+Operación gestiona productos y crea propuestas; Revisor decide propuestas con el motor; Auditor sólo consulta. El historial permite filtrar por producto y período. La conciliación contrasta comandos aplicados con sus eventos de origen y verifica que los intentos rechazados no generen eventos.
+
+Los perfiles son actores sintéticos locales: no representan autenticación ni permisos seguros entre dispositivos. Los datos no se sincronizan entre navegadores.
+
+Si la copia local no se puede leer o validar, la aplicación no la reemplaza automáticamente por datos de demostración. Muestra una pantalla de recuperación para descargar la copia existente, reintentar, restaurar una copia válida o reiniciar explícitamente con datos sintéticos.
 
 ## Reapertura
 

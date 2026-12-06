@@ -1,114 +1,110 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   FAMILY_NAMES,
-  STORAGE_KEY,
-  createSeed,
+  createProposal,
   decideProposal,
   executeCommand,
-  localDateKey,
+  recordRejectedCommand,
+  ACCESS_KEY,
   migrateSnapshot,
-  reopenByBusinessDate,
   saveSnapshot,
   validateSnapshot,
 } from './domain';
+import { makeSeedWithHistory } from './demoSeed';
+import { loadSnapshot } from './persistence';
 import CatalogView from './components/CatalogView';
 import DeleteDialog from './components/DeleteDialog';
 import ManagementView from './components/ManagementView';
 import ShowcaseView from './components/ShowcaseView';
+import StorageRecovery from './components/StorageRecovery';
 
 const emptyDraft = { name: '', type: 'sabor', family: '', price: '', reason: '', status: 'in_vitrina' };
 
-function makeSeedWithHistory() {
-  const seed = createSeed();
-  const appliedSeeds = [
-    ['cmd-hist-001', 'limon', 'Limón marcado disponible'],
-    ['cmd-hist-002', 'frambuesa', 'Frambuesa marcada disponible'],
-    ['cmd-hist-003', 'vainilla', 'Vainilla revisada en vitrina'],
-    ['cmd-hist-004', 'dulce-de-leche-chocolate', 'Precio histórico congelado'],
-    ['cmd-hist-005', 'cassata-chica', 'Postre confirmado'],
-  ];
-  seed.commandsApplied = appliedSeeds.map(([id, entityId, reason], index) => ({
-    id,
-    type: 'edit_product',
-    entityId: entityId.includes('limon') ? 'fl-limon-frutales-al-agua' : entityId.includes('frambuesa') ? 'fl-frambuesa-frutales-al-agua' : entityId.includes('vainilla') ? 'fl-vainilla-cremas' : entityId.includes('dulce') ? 'fl-dulce-de-leche-dulce-de-leche' : 'cassata-chica',
-    actorProfile: 'Operación',
-    date: new Date(2026, 10, 20 + index).toISOString(),
-    expectedRevision: index + 1,
-    data: { reason },
-  }));
-  seed.rejectedCommands = [{
-    id: 'cmd-hist-006',
-    type: 'delete_product',
-    entityId: 'fl-mango-frutales-al-agua',
-    actorProfile: 'Operación',
-    date: new Date(2026, 10, 25).toISOString(),
-    expectedRevision: 6,
-    data: { reason: 'Intento rechazado: no se autorizó la eliminación' },
-  }];
-  seed.revision = 6;
-  seed.events = seed.commandsApplied.map((command, index) => ({
-    id: `evt-${command.id}`,
-    commandId: command.id,
-    entityId: command.entityId,
-    date: command.date,
-    actorProfile: 'Operación',
-    reason: command.data.reason,
-    before: { status: 'in_vitrina' },
-    after: { status: 'in_vitrina' },
-    effect: 'Registro sintético aplicado',
-  }));
-  seed.proposals = [
-    {
-      id: 'prop-001',
-      entityId: 'fl-limon-frutales-al-agua',
-      fromRevision: 6,
-      changes: { status: 'agotado' },
-      reason: 'Agotar Limón por fin de turno',
-      creator: 'Operación',
-      state: 'pendiente',
-      decision: null,
-      decisor: null,
-    },
-    {
-      id: 'prop-002',
-      entityId: 'cassata-chica',
-      fromRevision: 5,
-      changes: { price: 700 },
-      reason: 'Ajustar precio publicado',
-      creator: 'Revisor',
-      state: 'rechazada',
-      decision: 'rechazar',
-      decisor: 'Auditor',
-    },
-  ];
-  seed.lastBusinessDate = localDateKey();
-  return seed;
-}
-
-function loadState() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) {
-    const seed = makeSeedWithHistory();
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-    } catch (error) {
-      console.error(error);
-    }
-    return seed;
-  }
-  try {
-    const migrated = migrateSnapshot(JSON.parse(raw));
-    const reopened = reopenByBusinessDate(migrated);
-    if (reopened !== migrated) localStorage.setItem(STORAGE_KEY, JSON.stringify(reopened));
-    return reopened;
-  } catch (error) {
-    console.error(error);
-    return makeSeedWithHistory();
-  }
-}
-
 export default function App() {
-  const [state, setState] = useState(loadState);
+  const [loaded, setLoaded] = useState(() => loadSnapshot(makeSeedWithHistory));
+  const [accessGranted, setAccessGranted] = useState(false);
+  const [accessKey, setAccessKey] = useState('');
+  const [accessError, setAccessError] = useState('');
+  const submitAccess = (event) => {
+    event.preventDefault();
+    if (accessKey === ACCESS_KEY) {
+      setAccessError('');
+      setAccessGranted(true);
+    } else {
+      setAccessError('Clave incorrecta.');
+    }
+  };
+  const onRestore = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setLoaded((current) => ({ ...current, error: 'No se pudo leer el archivo de recuperación.' }));
+      event.target.value = '';
+    };
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const restored = migrateSnapshot(parsed.snapshot || parsed);
+        validateSnapshot(restored);
+        if (!window.confirm('¿Querés reemplazar los datos locales por esta copia válida?')) return;
+        saveSnapshot(restored);
+        setLoaded({ state: restored, rawSnapshot: null });
+      } catch (restoreError) {
+        setLoaded((current) => ({
+          ...current,
+          error: `Restauración rechazada: ${restoreError.message}. Los datos guardados quedaron intactos.`,
+        }));
+      } finally {
+        event.target.value = '';
+      }
+    };
+    reader.readAsText(file);
+  };
+  const onResetDemo = () => {
+    if (!window.confirm('Esto reemplazará la copia local por datos sintéticos. ¿Querés continuar?')) return;
+    try {
+      const seed = makeSeedWithHistory();
+      saveSnapshot(seed);
+      setLoaded({ state: seed, rawSnapshot: null });
+    } catch (resetError) {
+      setLoaded((current) => ({ ...current, error: `No se pudo crear la copia de demostración: ${resetError.message}` }));
+    }
+  };
+
+  if (!accessGranted) {
+    return (
+      <main className="access-screen">
+        <form className="access-card" onSubmit={submitAccess}>
+          <p className="eyebrow">Gelatería Marco</p>
+          <h1>Acceso al panel</h1>
+          <p>Esta clave es solo una protección local de demostración. No verifica identidad ni sustituye autenticación segura.</p>
+          <label>Clave de acceso
+            <input type="password" value={accessKey} onChange={(event) => setAccessKey(event.target.value)} autoComplete="off" />
+          </label>
+          {accessError && <p className="access-error" role="alert">{accessError}</p>}
+          <button className="primary" type="submit">Ingresar</button>
+        </form>
+      </main>
+    );
+  }
+
+  if (!loaded.state) {
+    return (
+      <StorageRecovery
+        error={loaded.error}
+        rawSnapshot={loaded.rawSnapshot}
+        onRetry={() => setLoaded(loadSnapshot(makeSeedWithHistory))}
+        onRestore={onRestore}
+        onResetDemo={onResetDemo}
+      />
+    );
+  }
+  return <Application initialState={loaded.state} initialWarning={loaded.warning} />;
+}
+
+function Application({ initialState, initialWarning = '' }) {
+  const [state, setState] = useState(initialState);
   const [profile, setProfile] = useState('Operación');
   const [tab, setTab] = useState('carta');
   const [search, setSearch] = useState('');
@@ -117,12 +113,12 @@ export default function App() {
   const [draft, setDraft] = useState(emptyDraft);
   const [editingId, setEditingId] = useState(null);
   const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialWarning);
   const [deleteId, setDeleteId] = useState(null);
-
-  useEffect(() => {
-    setState((current) => reopenByBusinessDate(current));
-  }, []);
+  const pendingCommandRef = useRef(null);
+  const pendingCreateRef = useRef(null);
+  const pendingProposalRef = useRef(null);
+  const pendingDecisionRef = useRef(null);
 
   const saveState = (next, successText = 'Cambios guardados') => {
     try {
@@ -139,11 +135,33 @@ export default function App() {
   };
 
   const runCommand = (command, successText) => {
+    const { id, date, ...identity } = command;
+    const fingerprint = JSON.stringify(identity);
+    const pending = pendingCommandRef.current;
+    const retryableCommand = pending?.fingerprint === fingerprint
+      ? { ...command, id: pending.id, date: pending.date }
+      : command;
+    pendingCommandRef.current = {
+      fingerprint,
+      id: retryableCommand.id,
+      date: retryableCommand.date,
+    };
     try {
-      const result = executeCommand(state, command);
-      saveState(result.state, result.duplicate ? 'Esta operación ya fue aplicada una sola vez.' : successText);
+      const result = executeCommand(state, retryableCommand);
+      const saved = saveState(result.state, result.duplicate ? 'Esta operación ya fue aplicada una sola vez.' : successText);
+      if (saved) pendingCommandRef.current = null;
+      return saved;
     } catch (commandError) {
-      setError(commandError.message);
+      pendingCommandRef.current = null;
+      const rejectedState = recordRejectedCommand(state, retryableCommand, commandError);
+      try {
+        saveSnapshot(rejectedState);
+        setState(rejectedState);
+        setError(`${commandError.message} La operación rechazada quedó registrada en el historial local.`);
+      } catch (saveError) {
+        setError(`${commandError.message} No se pudo registrar el rechazo: ${saveError.message}`);
+      }
+      return false;
     }
   };
 
@@ -212,22 +230,40 @@ export default function App() {
         item.name.trim().toLowerCase() === name.toLowerCase()
       );
       if (duplicate) return setError('Ya existe un producto con ese nombre en la misma familia.');
+      const reason = draft.reason.trim();
+      const price = draft.type === 'postre' ? Number(draft.price) : null;
+      const fingerprint = JSON.stringify({ type: draft.type, name, family: draft.family, price, reason });
+      if (pendingCreateRef.current?.fingerprint !== fingerprint) {
+        pendingCreateRef.current = {
+          fingerprint,
+          entityId: `${draft.type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          commandId: `cmd-create-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          date: new Date().toISOString(),
+        };
+      }
+      const pending = pendingCreateRef.current;
       const entity = {
-        id: `${draft.type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        id: pending.entityId,
         type: draft.type,
         name,
         family: draft.type === 'sabor' ? draft.family : null,
-        price: draft.type === 'postre' ? Number(draft.price) : null,
+        price,
         status: 'in_vitrina',
         outSince: null,
       };
-      const next = {
-        ...state,
-        revision: state.revision + 1,
-        entities: [...state.entities, entity],
-      };
-      saveState(next, 'Producto creado');
-      setDraft(emptyDraft);
+      const saved = runCommand({
+        id: pending.commandId,
+        type: 'create_product',
+        entityId: entity.id,
+        actorProfile: profile,
+        date: pending.date,
+        expectedRevision: state.revision,
+        data: { entity, reason: reason || 'Alta de producto' },
+      }, 'Producto creado');
+      if (saved) {
+        pendingCreateRef.current = null;
+        setDraft(emptyDraft);
+      }
     }
   };
 
@@ -252,7 +288,7 @@ export default function App() {
 
   const deleteProduct = () => {
     if (profile !== 'Operación') return setError('Este perfil no puede eliminar datos.');
-    runCommand({
+    const saved = runCommand({
       id: `cmd-delete-${deleteId}-${Date.now()}`,
       type: 'delete_product',
       entityId: deleteId,
@@ -261,14 +297,49 @@ export default function App() {
       expectedRevision: state.revision,
       data: { reason: 'Retiro confirmado del catálogo' },
     }, 'Producto eliminado');
-    setDeleteId(null);
+    if (saved) setDeleteId(null);
+  };
+
+  const submitProposal = (entityId, changes, reason) => {
+    if (profile !== 'Operación') {
+      setError('Solo Operación puede crear propuestas.');
+      return false;
+    }
+    const fingerprint = JSON.stringify({ entityId, changes, reason, revision: state.revision });
+    if (pendingProposalRef.current?.fingerprint !== fingerprint) {
+      pendingProposalRef.current = {
+        fingerprint,
+        id: `prop-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      };
+    }
+    try {
+      const next = createProposal(state, pendingProposalRef.current.id, entityId, changes, reason, profile);
+      const saved = saveState(next, 'Propuesta enviada para revisión');
+      if (saved) pendingProposalRef.current = null;
+      return saved;
+    } catch (proposalError) {
+      pendingProposalRef.current = null;
+      setError(proposalError.message);
+      return false;
+    }
   };
 
   const decide = (proposalId, decision) => {
+    const fingerprint = JSON.stringify({ proposalId, decision, profile, revision: state.revision });
+    if (pendingDecisionRef.current?.fingerprint !== fingerprint) {
+      pendingDecisionRef.current = {
+        fingerprint,
+        id: `cmd-proposal-${proposalId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        date: new Date().toISOString(),
+      };
+    }
     try {
-      const next = decideProposal(state, proposalId, decision, profile);
-      saveState(next, decision === 'aprobar' ? 'Propuesta aprobada y aplicada' : 'Propuesta rechazada');
+      const pending = pendingDecisionRef.current;
+      const next = decideProposal(state, proposalId, decision, profile, pending);
+      const saved = saveState(next, decision === 'aprobar' ? 'Propuesta aprobada y aplicada' : 'Propuesta rechazada');
+      if (saved) pendingDecisionRef.current = null;
     } catch (proposalError) {
+      pendingDecisionRef.current = null;
       setError(proposalError.message);
     }
   };
@@ -286,6 +357,26 @@ export default function App() {
     downloadFile(csv, 'text/csv;charset=utf-8', 'vitrina-catalogo.csv');
   };
 
+  const exportHistoryCsv = (events) => {
+    if (!events.length) return;
+    const rows = [['Fecha', 'Producto', 'Comando', 'Actor', 'Motivo', 'Antes', 'Después', 'Efecto']];
+    events.forEach((event) => {
+      const entity = state.entities.find((item) => item.id === event.entityId);
+      rows.push([
+        event.date,
+        entity?.name || event.before?.name || event.after?.name || event.entityId,
+        event.commandId,
+        event.actorProfile,
+        event.reason,
+        JSON.stringify(event.before),
+        JSON.stringify(event.after),
+        event.effect,
+      ]);
+    });
+    const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\n');
+    downloadFile(csv, 'text/csv;charset=utf-8', 'vitrina-historial.csv');
+  };
+
   const exportJson = () => {
     downloadFile(JSON.stringify({ exportVersion: 2, exportedAt: new Date().toISOString(), snapshot: state }, null, 2), 'application/json', 'vitrina-copia.json');
   };
@@ -299,6 +390,10 @@ export default function App() {
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
+    reader.onerror = () => {
+      setError('No se pudo leer el archivo de copia.');
+      event.target.value = '';
+    };
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
@@ -376,7 +471,9 @@ export default function App() {
           onResetDraft={resetDraft}
           onEdit={openEdit}
           onRequestDelete={setDeleteId}
+          onCreateProposal={submitProposal}
           onExportCsv={exportCsv}
+          onExportHistory={exportHistoryCsv}
           onExportJson={exportJson}
           onRestoreJson={restoreJson}
           onDecide={decide}
