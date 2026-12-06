@@ -1,43 +1,84 @@
 # Vitrina y carta artesanal
 
-Demo administrativa de una heladería artesanal. Incluye catálogo editable, estados de vitrina, reapertura automática por fecha local, perfiles de demostración, propuestas, historial filtrable, conciliación y copias JSON.
+Demo administrativa para una heladería artesanal. Permite consultar la carta y el estado de la vitrina, administrar productos, revisar propuestas y consultar el historial de cambios. Es una aplicación de demostración que funciona en el navegador; no se conecta a un servidor.
 
-## Ejecutar
+## Requisitos y ejecución
+
+Necesitás Node.js y npm instalados. Desde la raíz del proyecto:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Para generar el sitio estático:
+Vite muestra la dirección local para abrir en el navegador. Para generar y previsualizar la versión de producción:
 
 ```bash
 npm run build
 npm run preview
 ```
 
-## Datos sintéticos
+Para ejecutar las pruebas:
 
-La primera carga usa la clave local `heladeria-vitrina-carta:v2`. Si esa clave no existe, se carga una semilla con los sabores y postres indicados en el briefing, además de movimientos sintéticos y propuestas.
+```bash
+npm test
+```
 
-Para reiniciar los datos en el navegador, abrí las herramientas de desarrollo y eliminá únicamente esa clave. La aplicación volverá a sembrar el catálogo al recargar.
+## Estructura del proyecto
 
-## Cómo cambiar la clave
+```text
+.
+├── index.html                 # Documento HTML de entrada
+├── src/
+│   ├── main.jsx               # Montaje de React
+│   ├── App.jsx                # Acceso demo, navegación y coordinación de acciones
+│   ├── domain.js              # Modelo, validaciones, comandos, perfiles y persistencia de dominio
+│   ├── demoSeed.js            # Datos iniciales y movimientos sintéticos
+│   ├── persistence.js         # Lectura, migración y guardado en localStorage
+│   ├── styles.css             # Estilos de la aplicación
+│   └── components/            # Vistas y componentes de interfaz
+├── tests/
+│   ├── domain.test.js         # Pruebas del modelo y reglas de negocio
+│   └── persistence.test.js    # Pruebas de carga y persistencia
+├── package.json               # Comandos y dependencias
+└── dist/                      # Salida generada por npm run build
+```
 
-La clave de acceso local se define en `src/domain.js`, en la constante `ACCESS_KEY`. Para cambiarla, editá ese archivo y reemplazá el valor predeterminado `gelateria-marco`.
+## Pantallas
 
-Esta clave es una protección local de demostración escrita en el código. **No verifica identidad**, no crea sesiones seguras ni sustituye autenticación de servidor. Cualquier persona con acceso al código o al navegador puede modificarla o eludirla.
+Después de ingresar con la clave demo, la navegación ofrece:
 
-## Persistencia y perfiles
+- **Carta:** catálogo por familia, búsqueda y filtros por familia y estado. Operación puede abrir la edición de un producto.
+- **Vitrina:** productos agrupados por familia, cantidades disponibles y alertas cuando quedan menos de tres sabores de una familia. Operación puede cambiar los estados de vitrina.
+- **Gestión:** altas y ediciones de productos, historial filtrable por producto y fechas, propuestas, conciliación, exportación CSV/JSON y restauración de copias JSON.
 
-Todo se guarda en `localStorage` en una instantánea versionada con entidades, revisión, eventos, comandos aplicados, intentos rechazados y propuestas. Las altas, ediciones, cambios de estado y retiros pasan por el motor de comandos y generan eventos. Si falla `setItem`, la aplicación conserva el estado y el formulario; un reintento inmediato reutiliza el id de operación.
+Los perfiles seleccionables son **Operación**, **Revisor** y **Auditor**. Operación administra productos y crea propuestas; Revisor decide propuestas; Auditor consulta. Son perfiles locales para recorrer los flujos de la demo, no permisos seguros.
 
-Operación gestiona productos y crea propuestas; Revisor decide propuestas con el motor; Auditor sólo consulta. El historial permite filtrar por producto y período. La conciliación contrasta comandos aplicados con sus eventos de origen y verifica que los intentos rechazados no generen eventos.
+## Funcionalidades simuladas y límites
 
-Los perfiles son actores sintéticos locales: no representan autenticación ni permisos seguros entre dispositivos. Los datos no se sincronizan entre navegadores.
+- **Acceso y perfiles:** la clave predeterminada es `gelateria-marco` y se define en `src/domain.js` (`ACCESS_KEY`). La comprobación y los perfiles se ejecutan localmente. No hay autenticación real, sesiones seguras ni autorización en servidor.
+- **Persistencia:** los datos se guardan en `localStorage` del navegador actual. No hay servidor ni sincronización entre dispositivos o navegadores.
+- **Correos, pagos y WhatsApp:** no están integrados ni se envían mensajes o pagos. La aplicación tampoco realiza otras comunicaciones externas.
+- **Exportaciones y copias:** CSV y JSON se generan como descargas locales del navegador; no se envían a ningún servicio.
+- **Propuestas e historial:** son flujos locales de demostración. Las operaciones se validan y registran en la copia del navegador, pero no se comunican con un sistema externo.
 
-Si la copia local no se puede leer o validar, la aplicación no la reemplaza automáticamente por datos de demostración. Muestra una pantalla de recuperación para descargar la copia existente, reintentar, restaurar una copia válida o reiniciar explícitamente con datos sintéticos.
+La clave de acceso puede cambiarse editando `ACCESS_KEY` en `src/domain.js`. Al estar incluida en el código de la aplicación, no protege información real.
 
-## Reapertura
+## Datos de demostración y reinicio
 
-Los productos marcados como “Agotado hoy” vuelven a “En vitrina” al abrir la aplicación en una fecha local distinta. “Fuera de temporada” no cambia hasta una acción manual. La fecha del agotamiento se guarda por producto.
+La primera carga crea datos sintéticos si no existe la clave `heladeria-vitrina-carta:v2` en `localStorage`. Incluye 24 sabores, seis postres, movimientos de historial y propuestas de ejemplo. Las acciones de ejemplo del historial son datos locales, no operaciones reales de venta.
+
+Para volver a cargar la semilla, abrí las herramientas de desarrollo del navegador, seleccioná la pestaña **Consola** y ejecutá:
+
+```js
+localStorage.removeItem('heladeria-vitrina-carta:v2');
+location.reload();
+```
+
+Esto elimina únicamente la copia de esta aplicación en el navegador actual; al recargar, se crearán de nuevo los datos sintéticos. También se puede borrar esa misma clave desde la sección de almacenamiento local de las herramientas del navegador. Si una copia guardada no se puede leer o validar, la aplicación muestra una pantalla de recuperación con la opción de reiniciar explícitamente con datos de demostración.
+
+## Reglas de vitrina y recuperación
+
+Los productos con estado **Agotado hoy** vuelven a **En vitrina** al abrir la aplicación en una fecha local posterior a la fecha de agotamiento. **Fuera de temporada** no se reactiva automáticamente; se debe cambiar manualmente desde la edición.
+
+La aplicación no reemplaza automáticamente una copia local que no se pueda leer o validar. Desde la pantalla de recuperación se puede descargar el contenido existente, reintentar la carga, restaurar una copia JSON válida o reiniciar con datos sintéticos.
