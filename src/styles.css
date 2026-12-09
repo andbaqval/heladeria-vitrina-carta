@@ -145,6 +145,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
 .access-note { color: #877872; font-size: 12px; }
 .export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .export-actions button, .upload { border: 1px solid #d9cfc5; border-radius: 8px; background: white; color: #4A2E2A; padding: 9px 11px; font-size: 12px; font-weight: 900; }
+.export-actions button.danger { color: #a03d49; }
 .upload { position: relative; overflow: hidden; }
 .upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .manager-row { display: grid; grid-template-columns: 1fr 150px 160px; align-items: center; gap: 10px; min-height: 62px; border-bottom: 1px solid #eee5dc; }

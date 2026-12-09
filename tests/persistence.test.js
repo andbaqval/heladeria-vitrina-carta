@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSeed, STORAGE_KEY } from '../src/domain.js';
-import { loadSnapshot } from '../src/persistence.js';
+import { loadSnapshot, saveSnapshot } from '../src/persistence.js';
+
+function withLocalStorage(storage, callback) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: storage,
+  });
+  try {
+    return callback();
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  }
+}
 
 function quietErrors(callback) {
   const original = console.error;
@@ -20,7 +34,7 @@ test('copia local inválida se rechaza sin reemplazarla por la semilla', () => {
     getItem: () => raw,
     setItem: () => { writes += 1; },
   };
-  const loaded = quietErrors(() => loadSnapshot(createSeed, storage));
+  const loaded = withLocalStorage(storage, () => quietErrors(() => loadSnapshot(createSeed)));
 
   assert.equal(loaded.state, null);
   assert.equal(loaded.rawSnapshot, raw);
@@ -40,7 +54,7 @@ test('copia importada con familia inválida se rechaza y conserva exactamente el
       stored = value;
     },
   };
-  const loaded = quietErrors(() => loadSnapshot(createSeed, storage));
+  const loaded = withLocalStorage(storage, () => quietErrors(() => loadSnapshot(createSeed)));
 
   assert.equal(loaded.state, null);
   assert.equal(loaded.rawSnapshot, raw);
@@ -54,11 +68,11 @@ test('la semilla solo se guarda cuando la clave no existe', () => {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
   };
-  const loaded = loadSnapshot(createSeed, storage, STORAGE_KEY);
+  const loaded = withLocalStorage(storage, () => loadSnapshot(createSeed));
 
   assert.ok(loaded.state);
   assert.equal(JSON.parse(values.get(STORAGE_KEY)).schemaVersion, 2);
-  assert.equal(loadSnapshot(createSeed, storage, STORAGE_KEY).state.entities.length, loaded.state.entities.length);
+  assert.equal(withLocalStorage(storage, () => loadSnapshot(createSeed)).state.entities.length, loaded.state.entities.length);
 });
 
 test('la semilla inicial reabre agotados con fecha anterior antes de persistir', () => {
@@ -72,7 +86,7 @@ test('la semilla inicial reabre agotados con fecha anterior antes de persistir',
     setItem: (key, value) => values.set(key, value),
   };
 
-  const loaded = loadSnapshot(() => seed, storage, STORAGE_KEY);
+  const loaded = withLocalStorage(storage, () => loadSnapshot(() => seed));
 
   assert.equal(loaded.state.entities.find((item) => item.name === 'Limón').status, 'in_vitrina');
   assert.equal(loaded.state.entities.find((item) => item.name === 'Limón').outSince, null);
@@ -89,7 +103,7 @@ test('una copia v1 válida se migra y persiste antes de usarla', () => {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
   };
-  const loaded = loadSnapshot(createSeed, storage, STORAGE_KEY);
+  const loaded = withLocalStorage(storage, () => loadSnapshot(createSeed));
 
   assert.equal(loaded.state.schemaVersion, 2);
   assert.deepEqual(loaded.state.entities.map((item) => item.id), seed.entities.map((item) => item.id));
@@ -106,8 +120,34 @@ test('si falla la escritura de reapertura, conserva el snapshot anterior', () =>
     getItem: () => raw,
     setItem: () => { throw new Error('QuotaExceededError'); },
   };
-  const loaded = quietErrors(() => loadSnapshot(createSeed, storage));
+  const loaded = withLocalStorage(storage, () => quietErrors(() => loadSnapshot(createSeed)));
 
   assert.equal(loaded.state.entities.find((item) => item.name === 'Limón').status, 'agotado');
   assert.match(loaded.warning, /no se pudo guardar/);
+});
+
+test('guarda explícitamente el snapshot en localStorage', () => {
+  const values = new Map();
+  const storage = {
+    setItem: (key, value) => values.set(key, value),
+  };
+
+  withLocalStorage(storage, () => saveSnapshot(createSeed()));
+
+  assert.equal(JSON.parse(values.get(STORAGE_KEY)).schemaVersion, 2);
+});
+
+test('un fallo de localStorage se propaga sin alterar el estado', () => {
+  const seed = createSeed();
+  const storage = {
+    setItem() {
+      throw new Error('QuotaExceededError');
+    },
+  };
+
+  assert.throws(
+    () => withLocalStorage(storage, () => saveSnapshot(seed)),
+    /QuotaExceededError/
+  );
+  assert.equal(seed.entities.find((item) => item.name === 'Limón').status, 'in_vitrina');
 });

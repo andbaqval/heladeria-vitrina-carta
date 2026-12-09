@@ -86,7 +86,7 @@ function HistoryPanel({ events, entities, onExportHistory }) {
   );
 }
 
-function OperationsPanel({ state, profile, onExportCsv, onExportJson, onRestoreJson }) {
+function OperationsPanel({ state, profile, onExportCsv, onExportJson, onRestoreJson, onRestoreDemo }) {
   const reconciliation = reconcileSnapshot(state);
   const { issues } = reconciliation;
 
@@ -110,7 +110,10 @@ function OperationsPanel({ state, profile, onExportCsv, onExportJson, onRestoreJ
         <button onClick={onExportCsv}>Exportar CSV</button>
         <button onClick={onExportJson}>Exportar copia JSON</button>
         {profile === 'Operación' && (
-          <label className="upload">Restaurar copia JSON<input type="file" accept=".json,application/json" onChange={onRestoreJson} /></label>
+          <>
+            <label className="upload">Restaurar copia JSON<input type="file" accept=".json,application/json" onChange={onRestoreJson} /></label>
+            <button className="danger" onClick={onRestoreDemo}>Restaurar datos de prueba</button>
+          </>
         )}
       </div>
     </div>
@@ -205,6 +208,7 @@ export default function ManagementView({
   onExportHistory,
   onExportJson,
   onRestoreJson,
+  onRestoreDemo,
   onDecide,
 }) {
   return (
@@ -215,7 +219,14 @@ export default function ManagementView({
 
       <section className="management-grid">
         <HistoryPanel events={state.events} entities={state.entities} onExportHistory={onExportHistory} />
-        <OperationsPanel state={state} profile={profile} onExportCsv={onExportCsv} onExportJson={onExportJson} onRestoreJson={onRestoreJson} />
+        <OperationsPanel
+          state={state}
+          profile={profile}
+          onExportCsv={onExportCsv}
+          onExportJson={onExportJson}
+          onRestoreJson={onRestoreJson}
+          onRestoreDemo={onRestoreDemo}
+        />
       </section>
 
       <ProposalsPanel proposals={state.proposals} entities={state.entities} profile={profile} onDecide={onDecide} onCreateProposal={onCreateProposal} />

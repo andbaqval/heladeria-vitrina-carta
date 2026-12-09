@@ -10,7 +10,6 @@ import {
   createProposal,
   reconcileSnapshot,
   recordRejectedCommand,
-  saveSnapshot,
 } from '../src/domain.js';
 import { makeSeedWithHistory } from '../src/demoSeed.js';
 
@@ -88,7 +87,7 @@ test('alta de producto pasa por el motor, deja trazabilidad y se aplica una sola
   assert.equal(created.state.commandsApplied.at(-1).id, command.id);
   assert.equal(executeCommand(created.state, command).duplicate, true);
   assert.equal(reconcileSnapshot(created.state).consistent, true);
-  assert.doesNotThrow(() => saveSnapshot(created.state, { setItem() {} }, 'test-key'));
+  assert.doesNotThrow(() => validateSnapshot(created.state));
   assert.throws(() => executeCommand(seed, {
     ...command,
     actorProfile: 'Revisor',
@@ -143,7 +142,7 @@ test('eliminar un producto conserva y permite guardar su historial', () => {
   assert.equal(deletionEvent.after, null);
   assert.equal(deletionEvent.effect, 'Eliminación del catálogo');
   assert.doesNotThrow(() => validateSnapshot(deleted));
-  assert.doesNotThrow(() => saveSnapshot(deleted, { setItem() {} }, 'test-key'));
+  assert.doesNotThrow(() => validateSnapshot(deleted));
 
   deleted.commandsApplied.push({
     id: 'cmd-invalid-deleted-state',
@@ -494,18 +493,4 @@ test('Revisor no aprueba propuesta creada por Revisor', () => {
   const rejected = decideProposal(seed, 'prop-self', 'rechazar', 'Revisor');
   assert.equal(rejected.proposals[0].decisor, 'Revisor');
   assert.equal(find(rejected, 'Limón').status, 'in_vitrina');
-});
-
-test('fallo real del adaptador conserva el estado previo', () => {
-  const seed = createSeed();
-  const failingStorage = {
-    setItem() {
-      throw new Error('QuotaExceededError');
-    },
-  };
-  assert.throws(
-    () => saveSnapshot(seed, failingStorage, 'test-key'),
-    /QuotaExceededError/
-  );
-  assert.equal(find(seed, 'Limón').status, 'in_vitrina');
 });

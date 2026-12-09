@@ -1,9 +1,15 @@
-import { STORAGE_KEY, migrateSnapshot, reopenByBusinessDate, saveSnapshot } from './domain.js';
+import { STORAGE_KEY, migrateSnapshot, reopenByBusinessDate, validateSnapshot } from './domain.js';
 
-export function loadSnapshot(seedFactory, storage = globalThis.localStorage, key = STORAGE_KEY) {
+export function saveSnapshot(state) {
+  validateSnapshot(state);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  return state;
+}
+
+export function loadSnapshot(seedFactory) {
   let raw = null;
   try {
-    raw = storage.getItem(key);
+    raw = localStorage.getItem(STORAGE_KEY);
   } catch (error) {
     console.error(error);
     return {
@@ -16,7 +22,7 @@ export function loadSnapshot(seedFactory, storage = globalThis.localStorage, key
   if (raw === null) {
     const seed = reopenByBusinessDate(seedFactory());
     try {
-      saveSnapshot(seed, storage, key);
+      saveSnapshot(seed);
       return { state: seed, rawSnapshot: null };
     } catch (error) {
       console.error(error);
@@ -41,7 +47,7 @@ export function loadSnapshot(seedFactory, storage = globalThis.localStorage, key
   const reopened = reopenByBusinessDate(migrated);
   if (migrated === parsed && reopened === migrated) return { state: migrated, rawSnapshot: null };
   try {
-    saveSnapshot(reopened, storage, key);
+    saveSnapshot(reopened);
     return { state: reopened, rawSnapshot: null };
   } catch (error) {
     console.error(error);

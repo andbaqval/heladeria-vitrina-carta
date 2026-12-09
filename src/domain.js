@@ -378,12 +378,6 @@ export function validateSnapshot(state) {
   return true;
 }
 
-export function saveSnapshot(state, storage = globalThis.localStorage, key = STORAGE_KEY) {
-  validateSnapshot(state);
-  storage.setItem(key, JSON.stringify(state));
-  return state;
-}
-
 export function localDateKey(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');

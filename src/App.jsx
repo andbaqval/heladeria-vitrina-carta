@@ -7,11 +7,10 @@ import {
   recordRejectedCommand,
   ACCESS_KEY,
   migrateSnapshot,
-  saveSnapshot,
   validateSnapshot,
 } from './domain';
 import { makeSeedWithHistory } from './demoSeed';
-import { loadSnapshot } from './persistence';
+import { loadSnapshot, saveSnapshot } from './persistence';
 import CatalogView from './components/CatalogView';
 import DeleteDialog from './components/DeleteDialog';
 import ManagementView from './components/ManagementView';
@@ -409,6 +408,20 @@ function Application({ initialState, initialWarning = '' }) {
     reader.readAsText(file);
   };
 
+  const restoreDemo = () => {
+    if (profile !== 'Operación') {
+      setError('Este perfil no puede restaurar los datos de prueba.');
+      return;
+    }
+    if (!window.confirm('¿Querés reemplazar los datos locales por la semilla sintética inicial?')) return;
+    const saved = saveState(makeSeedWithHistory(), 'Datos de prueba restaurados');
+    if (saved) {
+      setDraft(emptyDraft);
+      setEditingId(null);
+      setDeleteId(null);
+    }
+  };
+
   const resetDraft = () => {
     setDraft(emptyDraft);
     setEditingId(null);
@@ -476,6 +489,7 @@ function Application({ initialState, initialWarning = '' }) {
           onExportHistory={exportHistoryCsv}
           onExportJson={exportJson}
           onRestoreJson={restoreJson}
+          onRestoreDemo={restoreDemo}
           onDecide={decide}
         />
       )}
